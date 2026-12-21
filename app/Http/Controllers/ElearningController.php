@@ -10,9 +10,9 @@ use App\Models\Tugas;
 use App\Models\PengumpulanTugas;
 use App\Models\Mahasiswa;
 use App\Models\Dosen;
+use App\Models\MataKuliah;
 use App\Models\Krs;
 use App\Models\Presensi;
-use App\Models\Kuis;
 use App\Helpers\AuditHelper;
 
 class ElearningController extends Controller
@@ -32,29 +32,20 @@ class ElearningController extends Controller
             ])->where('mahasiswa_id', $mhs->id)->get()
             : collect();
 
-        // Hitung statistik kehadiran & label jadwal untuk tiap kartu MK
         $krs->each(function ($item) {
-            // Total sesi = jumlah jadwal * 16 pertemuan
             $jumlahJadwal = max($item->mataKuliah->jadwal->count(), 1);
             $item->total_sesi = $jumlahJadwal * 16;
-
-            // Jumlah hadir berdasarkan presensi mahasiswa ini
             $item->hadir_sesi = $item->presensi->where('status', 'hadir')->count();
             $item->persen_hadir = $item->total_sesi > 0
                 ? round(($item->hadir_sesi / $item->total_sesi) * 100)
                 : 0;
 
-            // Susun teks jadwal: "Rabu, 13:30 - 16:00 WIB dan 1 lainnya"
             $jadwals = $item->mataKuliah->jadwal;
             if ($jadwals->count() > 0) {
                 $first = $jadwals->first();
-                $jamMulai = substr($first->jam_mulai, 0, 5);
-                $jamSelesai = substr($first->jam_selesai, 0, 5);
-                $label = "{$first->hari}, {$jamMulai} - {$jamSelesai} WIB";
+                $label = "{$first->hari}, " . substr($first->jam_mulai, 0, 5) . " - " . substr($first->jam_selesai, 0, 5) . " WIB";
                 $sisa = $jadwals->count() - 1;
-                if ($sisa > 0) {
-                    $label .= " dan {$sisa} lainnya";
-                }
+                if ($sisa > 0) $label .= " dan {$sisa} lainnya";
                 $item->label_jadwal = $label;
             } else {
                 $item->label_jadwal = 'Jadwal belum tersedia';
@@ -76,7 +67,7 @@ class ElearningController extends Controller
         ])->findOrFail($krsId);
 
         $mhs = Mahasiswa::where('user_id', Auth::id())->first();
-        if (!$mhs || $krs->mahasiswa_id !== $mhs->id) {
+        if (!$mhs || (int)$krs->mahasiswa_id !== (int)$mhs->id) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -88,13 +79,13 @@ class ElearningController extends Controller
 
     public function downloadMateri($materiId)
     {
-        $materi = Materi::findOrFail($materiId);
+        $materi = Materi::with('mataKuliah')->findOrFail($materiId);
         $user = Auth::user();
 
         $allowed = false;
         if ($user->role === 'dosen') {
             $dosen = Dosen::where('user_id', $user->id)->first();
-            $allowed = $dosen && $materi->mataKuliah->dosen_id === $dosen->id;
+            $allowed = $dosen && (int)$materi->mataKuliah->dosen_id === (int)$dosen->id;
         } elseif ($user->role === 'mahasiswa') {
             $mhs = Mahasiswa::where('user_id', $user->id)->first();
             $allowed = $mhs && Krs::where('mahasiswa_id', $mhs->id)
@@ -112,14 +103,23 @@ class ElearningController extends Controller
     public function dosenMateri()
     {
         $dosen = Dosen::where('user_id', Auth::id())->first();
-        $mk = $dosen ? \App\Models\MataKuliah::where('dosen_id', $dosen->id)->get() : collect();
-        $materis = Materi::with('mataKuliah')->latest()->get();
-        $tugass = Tugas::with(['mataKuliah', 'pengumpulan.mahasiswa.user'])->latest()->get();
-        $krsList = $dosen
-            ? Krs::with(['mahasiswa.user', 'mataKuliah', 'presensi'])
+
+        if ($dosen) {
+            $mk = MataKuliah::where('dosen_id', $dosen->id)->get();
+            $mkIds = $mk->pluck('id');
+
+            $materis = Materi::with('mataKuliah')->whereIn('mata_kuliah_id', $mkIds)->latest()->get();
+            $tugass = Tugas::with(['mataKuliah', 'pengumpulan.mahasiswa.user'])
+                ->whereIn('mata_kuliah_id', $mkIds)->latest()->get();
+            $krsList = Krs::with(['mahasiswa.user', 'mataKuliah', 'presensi'])
                 ->whereHas('mataKuliah', fn($q) => $q->where('dosen_id', $dosen->id))
-                ->get()
-            : collect();
+                ->get();
+        } else {
+            $mk = collect();
+            $materis = collect();
+            $tugass = collect();
+            $krsList = collect();
+        }
 
         return view('elearning.dosen', compact('mk', 'materis', 'tugass', 'krsList'));
     }
@@ -128,10 +128,16 @@ class ElearningController extends Controller
     {
         $request->validate([
             'mata_kuliah_id' => 'required|exists:mata_kuliah,id',
-            'judul' => 'required|string|max:200',
-            'deskripsi' => 'nullable|string',
-            'file' => 'required|file|mimes:pdf,ppt,pptx,doc,docx|max:5120',
+            'judul'          => 'required|string|max:200',
+            'deskripsi'      => 'nullable|string',
+            'file'           => 'required|file|mimes:pdf,ppt,pptx,doc,docx|max:5120',
         ]);
+
+        $dosen = Dosen::where('user_id', Auth::id())->first();
+        $mk = MataKuliah::findOrFail($request->mata_kuliah_id);
+        if (!$dosen || (int)$mk->dosen_id !== (int)$dosen->id) {
+            abort(403, 'Anda bukan dosen pengampu mata kuliah ini.');
+        }
 
         $file = $request->file('file');
         $path = $file->storeAs(
@@ -142,10 +148,10 @@ class ElearningController extends Controller
 
         Materi::create([
             'mata_kuliah_id' => $request->mata_kuliah_id,
-            'judul' => $request->judul,
-            'deskripsi' => $request->deskripsi,
-            'file_path' => $path,
-            'file_hash' => $hash,
+            'judul'          => $request->judul,
+            'deskripsi'      => $request->deskripsi,
+            'file_path'      => $path,
+            'file_hash'      => $hash,
         ]);
 
         AuditHelper::log('MATERI_UPLOAD', 'ELEARNING', 'Upload materi: ' . $request->judul);
@@ -156,12 +162,18 @@ class ElearningController extends Controller
     {
         $request->validate([
             'mata_kuliah_id' => 'required|exists:mata_kuliah,id',
-            'judul' => 'required|string|max:200',
-            'instruksi' => 'required|string',
-            'deadline' => 'required|date',
+            'judul'          => 'required|string|max:200',
+            'instruksi'      => 'required|string',
+            'deadline'       => 'required|date',
         ]);
 
-        Tugas::create($request->only('mata_kuliah_id','judul','instruksi','deadline'));
+        $dosen = Dosen::where('user_id', Auth::id())->first();
+        $mk = MataKuliah::findOrFail($request->mata_kuliah_id);
+        if (!$dosen || (int)$mk->dosen_id !== (int)$dosen->id) {
+            abort(403, 'Anda bukan dosen pengampu mata kuliah ini.');
+        }
+
+        Tugas::create($request->only('mata_kuliah_id', 'judul', 'instruksi', 'deadline'));
         AuditHelper::log('TUGAS_BUAT', 'ELEARNING', 'Buat tugas: ' . $request->judul);
         return back()->with('success', 'Tugas berhasil dibuat.');
     }
@@ -170,6 +182,11 @@ class ElearningController extends Controller
     {
         $mhs = Mahasiswa::where('user_id', Auth::id())->first();
         if (!$mhs) abort(403);
+
+        $tugas = Tugas::with('mataKuliah')->findOrFail($tugasId);
+        $ambil = Krs::where('mahasiswa_id', $mhs->id)
+            ->where('mata_kuliah_id', $tugas->mata_kuliah_id)->exists();
+        if (!$ambil) abort(403, 'Anda belum mengambil mata kuliah ini.');
 
         $request->validate([
             'file' => 'required|file|mimes:pdf,zip,doc,docx|max:10240',
@@ -192,12 +209,18 @@ class ElearningController extends Controller
 
     public function nilaiPengumpulan(Request $request, $pengumpulanId)
     {
+        $p = PengumpulanTugas::with('tugas.mataKuliah')->findOrFail($pengumpulanId);
+        $dosen = Dosen::where('user_id', Auth::id())->first();
+
+        if (!$dosen || (int)$p->tugas->mataKuliah->dosen_id !== (int)$dosen->id) {
+            abort(403, 'Anda bukan dosen pengampu mata kuliah ini.');
+        }
+
         $request->validate([
-            'nilai' => 'required|numeric|min:0|max:100',
+            'nilai'    => 'required|numeric|min:0|max:100',
             'feedback' => 'nullable|string',
         ]);
 
-        $p = PengumpulanTugas::findOrFail($pengumpulanId);
         $p->update(['nilai' => $request->nilai, 'feedback' => $request->feedback]);
 
         AuditHelper::log('TUGAS_NILAI', 'ELEARNING', 'Pengumpulan ID ' . $pengumpulanId . ' Nilai ' . $request->nilai);
@@ -206,17 +229,24 @@ class ElearningController extends Controller
 
     public function simpanPresensi(Request $request, $krsId)
     {
+        $krs = Krs::with('mataKuliah')->findOrFail($krsId);
+        $dosen = Dosen::where('user_id', Auth::id())->first();
+
+        if (!$dosen || (int)$krs->mataKuliah->dosen_id !== (int)$dosen->id) {
+            abort(403, 'Anda bukan dosen pengampu mata kuliah ini.');
+        }
+
         $request->validate([
             'pertemuan_ke' => 'required|integer|min:1|max:32',
-            'status' => 'required|in:hadir,izin,sakit,alpha',
-            'keterangan' => 'nullable|string|max:255',
+            'status'       => 'required|in:hadir,izin,sakit,alpha',
+            'keterangan'   => 'nullable|string|max:255',
         ]);
 
         Presensi::updateOrCreate(
             ['krs_id' => $krsId, 'pertemuan_ke' => $request->pertemuan_ke],
             [
-                'tanggal' => now()->toDateString(),
-                'status' => $request->status,
+                'tanggal'    => now()->toDateString(),
+                'status'     => $request->status,
                 'keterangan' => $request->keterangan,
             ]
         );

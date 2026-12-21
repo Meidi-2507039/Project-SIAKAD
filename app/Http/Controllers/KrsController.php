@@ -27,8 +27,14 @@ class KrsController extends Controller
     public function store(Request $request)
     {
         $mhs = Mahasiswa::where('user_id', Auth::id())->first();
-        $ukt = PembayaranUkt::where('mahasiswa_id', $mhs->id)->latest()->first();
+        if (!$mhs) abort(403);
 
+        if (PengaturanSistem::where('key_name', 'buka_krs')->value('value') !== '1') {
+            AuditHelper::log('KRS_BLOCKED_SCHEDULE', 'KRS', 'Mencoba isi KRS saat ditutup');
+            return back()->with('error', 'Pengisian KRS sedang ditutup oleh Admin Akademik.');
+        }
+
+        $ukt = PembayaranUkt::where('mahasiswa_id', $mhs->id)->latest()->first();
         if (!$ukt || $ukt->status !== 'lunas') {
             AuditHelper::log('KRS_BLOCKED_UKT', 'KRS', 'UKT belum lunas');
             return back()->with('error', 'Akses ditolak: UKT belum lunas!');

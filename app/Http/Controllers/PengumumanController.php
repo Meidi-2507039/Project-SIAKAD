@@ -12,8 +12,18 @@ class PengumumanController extends Controller
 {
     public function index()
     {
-        $pengumuman = Pengumuman::with(['user', 'mataKuliah'])->latest()->get();
+        $user = Auth::user();
+        $query = Pengumuman::with(['user', 'mataKuliah'])->latest();
+
+        if ($user->role === 'mahasiswa') {
+            $query->whereIn('target_role', ['all', 'mahasiswa']);
+        } elseif ($user->role === 'dosen') {
+            $query->whereIn('target_role', ['all', 'dosen']);
+        }
+
+        $pengumuman = $query->get();
         $mataKuliah = MataKuliah::orderBy('nama_mk')->get();
+
         return view('pengumuman.index', compact('pengumuman', 'mataKuliah'));
     }
 

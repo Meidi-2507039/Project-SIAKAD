@@ -2,8 +2,8 @@
 @section('title', 'Dashboard')
 @section('content')
 
+{{-- ================= MAHASISWA ================= --}}
 @if(auth()->user()->role === 'mahasiswa')
-    {{-- DASHBOARD MAHASISWA (Gaya SIAKAD/EdLink) --}}
     <div class="row g-3 mb-4">
         <div class="col-md-8">
             <div class="card card-modern p-4 h-100">
@@ -34,7 +34,6 @@
         </div>
     </div>
 
-    {{-- Jadwal Kuliah Hari Ini --}}
     <div class="card card-modern p-4 mb-4">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h5 class="fw-bold mb-0"><i class="bi bi-calendar2-week text-primary"></i> Jadwal Kuliah Hari Ini ({{ now()->locale('id')->dayName }}, {{ now()->format('d M Y') }})</h5>
@@ -44,14 +43,7 @@
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
-                        <tr>
-                            <th>Jam</th>
-                            <th>Mata Kuliah</th>
-                            <th>SKS</th>
-                            <th>Ruang</th>
-                            <th>Pengajar</th>
-                            <th>Aksi</th>
-                        </tr>
+                        <tr><th>Jam</th><th>Mata Kuliah</th><th>SKS</th><th>Ruang</th><th>Pengajar</th><th>Aksi</th></tr>
                     </thead>
                     <tbody>
                         @foreach($jadwalHariIni as $j)
@@ -79,7 +71,6 @@
         @endif
     </div>
 
-    {{-- MyAcademic / Akses Cepat --}}
     <div class="card card-modern p-4">
         <h5 class="fw-bold mb-3">MyAcademic</h5>
         <div class="row text-center g-3">
@@ -118,8 +109,8 @@
         </div>
     </div>
 
+{{-- ================= DOSEN ================= --}}
 @elseif(auth()->user()->role === 'dosen')
-    {{-- DASHBOARD DOSEN --}}
     <div class="row g-3">
         <div class="col-md-6">
             <div class="card card-modern p-4 bg-success text-white">
@@ -131,55 +122,245 @@
         <div class="col-md-6">
             <div class="card card-modern p-4">
                 <h6 class="text-muted">Mata Kuliah Diampu</h6>
-                <h2 class="fw-bold text-success">{{ $mk_count }}</h2>
+                <h2 class="fw-bold text-success">{{ $mk_count ?? 0 }}</h2>
                 <div class="d-flex gap-2 mt-2">
                     <a href="{{ route('dosen.materi') }}" class="btn btn-sm btn-outline-primary">Upload Materi</a>
                     <a href="{{ route('dosen.nilai') }}" class="btn btn-sm btn-outline-warning">Input Nilai</a>
+                    <a href="{{ route('dosen.kuis') }}" class="btn btn-sm btn-outline-info">Manajemen Kuis</a>
                 </div>
             </div>
         </div>
     </div>
 
-@else
-    {{-- DASHBOARD ADMIN / SUPER ADMIN --}}
+{{-- ================= SUPER ADMIN ================= --}}
+@elseif(auth()->user()->role === 'super_admin')
+    <div class="alert alert-primary border-0 rounded-4">
+        <i class="bi bi-shield-lock-fill me-2"></i>
+        <strong>Super Admin (UPA TIK)</strong> — Akses penuh: kelola pengguna, audit trail, backup, integrasi sistem.
+    </div>
+    <div class="row g-3 mb-4">
+        <div class="col-md-3"><div class="card card-modern p-3 bg-primary text-white"><h6>Total User</h6><h2 class="fw-bold mb-0">{{ $total_users ?? 0 }}</h2></div></div>
+        <div class="col-md-3"><div class="card card-modern p-3 bg-success text-white"><h6>Total Mahasiswa</h6><h2 class="fw-bold mb-0">{{ $total_mahasiswa ?? 0 }}</h2></div></div>
+        <div class="col-md-3"><div class="card card-modern p-3 bg-warning text-dark"><h6>Total Dosen</h6><h2 class="fw-bold mb-0">{{ $total_dosen ?? 0 }}</h2></div></div>
+        <div class="col-md-3"><div class="card card-modern p-3 bg-dark text-white"><h6>Total Log</h6><h2 class="fw-bold mb-0">{{ $total_log ?? 0 }}</h2></div></div>
+    </div>
+    <div class="card card-modern p-4">
+        <h5 class="fw-bold mb-3">Pintasan Super Admin</h5>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('superadmin.users') }}" class="btn btn-danger"><i class="bi bi-people-fill me-1"></i> Kelola Pengguna</a>
+            <a href="{{ route('admin.log') }}" class="btn btn-dark"><i class="bi bi-shield-check me-1"></i> Audit Trail</a>
+            <a href="{{ route('admin.ukt') }}" class="btn btn-outline-primary"><i class="bi bi-cash-coin me-1"></i> Verifikasi UKT</a>
+            <a href="{{ route('akademik.mata_kuliah') }}" class="btn btn-outline-success"><i class="bi bi-book-fill me-1"></i> Mata Kuliah</a>
+            <a href="{{ route('akademik.jadwal') }}" class="btn btn-outline-warning"><i class="bi bi-calendar-week-fill me-1"></i> Jadwal</a>
+            <a href="{{ route('admin.pmb.index') }}" class="btn btn-outline-info"><i class="bi bi-person-plus-fill me-1"></i> Data PMB</a>
+        </div>
+    </div>
+
+{{-- ================= ADMIN PER UNIT ================= --}}
+@elseif(auth()->user()->role === 'admin')
+    @php $unit = auth()->user()->unit; @endphp
+
+    @if($unit === 'keuangan')
+        <div class="alert alert-success border-0 rounded-4">
+            <i class="bi bi-cash-coin me-2"></i> <strong>Admin Keuangan</strong> — Verifikasi pembayaran UKT mahasiswa.
+        </div>
+        <div class="row g-3 mb-4">
+            <div class="col-md-4"><div class="card card-modern p-3 bg-primary text-white"><h6>Total Tagihan</h6><h2 class="fw-bold mb-0">{{ $total_tagihan ?? 0 }}</h2></div></div>
+            <div class="col-md-4"><div class="card card-modern p-3 bg-success text-white"><h6>Lunas</h6><h2 class="fw-bold mb-0">{{ $lunas ?? 0 }}</h2></div></div>
+            <div class="col-md-4"><div class="card card-modern p-3 bg-danger text-white"><h6>Belum Lunas</h6><h2 class="fw-bold mb-0">{{ $belum_lunas ?? 0 }}</h2></div></div>
+        </div>
+        <div class="card card-modern p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Tagihan Belum Lunas Terbaru</h5>
+                <a href="{{ route('admin.ukt') }}" class="btn btn-sm btn-primary">Buka Halaman Verifikasi UKT</a>
+            </div>
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light"><tr><th>Mahasiswa</th><th>Semester</th><th>Nominal</th><th>Status</th></tr></thead>
+                <tbody>
+                    @forelse($tagihan_pending ?? [] as $t)
+                        <tr>
+                            <td>{{ $t->mahasiswa->user->name ?? '-' }} ({{ $t->mahasiswa->nim ?? '-' }})</td>
+                            <td>{{ $t->semester }}</td>
+                            <td>Rp {{ number_format($t->nominal) }}</td>
+                            <td><span class="badge bg-danger">{{ $t->status }}</span></td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="4" class="text-center text-muted py-3">Semua tagihan sudah lunas.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+    @elseif($unit === 'akademik')
+        <div class="alert alert-primary border-0 rounded-4">
+            <i class="bi bi-journal-check me-2"></i> <strong>Admin Akademik (BAAK)</strong> — Atur jadwal pengisian KRS & input nilai.
+        </div>
+        <div class="row g-3 mb-4">
+            <div class="col-md-3"><div class="card card-modern p-3"><h6 class="text-muted">Total KRS</h6><h2 class="fw-bold mb-0">{{ $total_krs ?? 0 }}</h2></div></div>
+            <div class="col-md-3"><div class="card card-modern p-3"><h6 class="text-muted">Mahasiswa Aktif</h6><h2 class="fw-bold mb-0">{{ $mahasiswa_aktif ?? 0 }}</h2></div></div>
+            <div class="col-md-3"><div class="card card-modern p-3 {{ ($buka_krs ?? false) ? 'bg-success text-white' : 'bg-danger text-white' }}"><h6>Status KRS</h6><h3 class="fw-bold mb-0">{{ ($buka_krs ?? false) ? 'BUKA' : 'TUTUP' }}</h3></div></div>
+            <div class="col-md-3"><div class="card card-modern p-3 {{ ($buka_nilai ?? false) ? 'bg-success text-white' : 'bg-danger text-white' }}"><h6>Status Input Nilai</h6><h3 class="fw-bold mb-0">{{ ($buka_nilai ?? false) ? 'BUKA' : 'TUTUP' }}</h3></div></div>
+        </div>
+        <div class="card card-modern p-4">
+            <h5 class="fw-bold mb-3">Kontrol Jadwal</h5>
+            <div class="d-flex flex-wrap gap-2">
+                <form method="POST" action="{{ route('admin.toggle.krs') }}">
+                    @csrf
+                    <button class="btn btn-primary"><i class="bi bi-toggle-on me-1"></i> Toggle Buka/Tutup KRS</button>
+                </form>
+                <form method="POST" action="{{ route('admin.toggle.nilai') }}">
+                    @csrf
+                    <button class="btn btn-warning"><i class="bi bi-toggle-on me-1"></i> Toggle Buka/Tutup Input Nilai</button>
+                </form>
+            </div>
+        </div>
+
+    @elseif($unit === 'prodi')
+        <div class="alert alert-info border-0 rounded-4">
+            <i class="bi bi-mortarboard me-2"></i> <strong>Admin Prodi</strong> — Kelola kurikulum, mata kuliah, dan jadwal.
+        </div>
+        <div class="row g-3 mb-4">
+            <div class="col-md-4"><div class="card card-modern p-3 bg-primary text-white"><h6>Total Mata Kuliah</h6><h2 class="fw-bold mb-0">{{ $total_mk ?? 0 }}</h2></div></div>
+            <div class="col-md-4"><div class="card card-modern p-3 bg-success text-white"><h6>Total Jadwal</h6><h2 class="fw-bold mb-0">{{ $total_jadwal ?? 0 }}</h2></div></div>
+            <div class="col-md-4"><div class="card card-modern p-3 bg-warning text-dark"><h6>Total Dosen</h6><h2 class="fw-bold mb-0">{{ $total_dosen ?? 0 }}</h2></div></div>
+        </div>
+        <div class="card card-modern p-4">
+            <h5 class="fw-bold mb-3">Menu Prodi</h5>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ route('akademik.mata_kuliah') }}" class="btn btn-primary"><i class="bi bi-book-fill me-1"></i> Kelola Mata Kuliah</a>
+                <a href="{{ route('akademik.jadwal') }}" class="btn btn-success"><i class="bi bi-calendar-week-fill me-1"></i> Kelola Jadwal Kuliah</a>
+            </div>
+        </div>
+
+    @elseif($unit === 'kepegawaian')
+        <div class="alert alert-secondary border-0 rounded-4">
+            <i class="bi bi-person-badge me-2"></i> <strong>Admin Kepegawaian</strong> — Data dosen dan tenaga kependidikan.
+        </div>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <div class="card card-modern p-4">
+                    <h5 class="fw-bold mb-3">Daftar Dosen ({{ isset($total_dosen) && is_countable($total_dosen) ? count($total_dosen) : 0 }})</h5>
+                    <ul class="list-group list-group-flush">
+                        @forelse(($total_dosen ?? collect()) as $d)
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span>{{ $d->user->name ?? '-' }}</span>
+                                <small class="text-muted">{{ $d->nidn ?? '-' }}</small>
+                            </li>
+                        @empty
+                            <li class="list-group-item text-muted">Belum ada data dosen.</li>
+                        @endforelse
+                    </ul>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card card-modern p-4">
+                    <h5 class="fw-bold mb-3">Daftar Pegawai/Tendik ({{ isset($total_pegawai) && is_countable($total_pegawai) ? count($total_pegawai) : 0 }})</h5>
+                    <ul class="list-group list-group-flush">
+                        @forelse(($total_pegawai ?? collect()) as $p)
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span>{{ $p->user->name ?? '-' }}</span>
+                                <small class="text-muted">{{ $p->unit_kerja ?? '-' }}</small>
+                            </li>
+                        @empty
+                            <li class="list-group-item text-muted">Belum ada data pegawai.</li>
+                        @endforelse
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+    @elseif($unit === 'pmb')
+        <div class="alert alert-warning border-0 rounded-4">
+            <i class="bi bi-person-plus-fill me-2"></i> <strong>Admin PMB</strong> — Kelola data pendaftar mahasiswa baru.
+        </div>
+        <div class="row g-3 mb-4">
+            <div class="col-md-4"><div class="card card-modern p-3 bg-primary text-white"><h6>Total Pendaftar</h6><h2 class="fw-bold mb-0">{{ $total_pendaftar ?? 0 }}</h2></div></div>
+            <div class="col-md-4"><div class="card card-modern p-3 bg-success text-white"><h6>Lulus</h6><h2 class="fw-bold mb-0">{{ $lulus ?? 0 }}</h2></div></div>
+            <div class="col-md-4"><div class="card card-modern p-3 bg-secondary text-white"><h6>Pending</h6><h2 class="fw-bold mb-0">{{ $pending ?? 0 }}</h2></div></div>
+        </div>
+        <div class="card card-modern p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Pendaftar Terbaru</h5>
+                <a href="{{ route('admin.pmb.index') }}" class="btn btn-sm btn-primary">Kelola Data PMB</a>
+            </div>
+            <table class="table table-hover mb-0">
+                <thead class="table-light"><tr><th>No Pendaftaran</th><th>Nama</th><th>Prodi</th><th>Status</th></tr></thead>
+                <tbody>
+                    @forelse(($terbaru ?? []) as $p)
+                        <tr>
+                            <td>{{ $p->no_pendaftaran }}</td>
+                            <td>{{ $p->nama_lengkap }}</td>
+                            <td>{{ $p->prodi_pilihan }}</td>
+                            <td><span class="badge bg-secondary">{{ $p->status_seleksi }}</span></td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="4" class="text-center text-muted py-3">Belum ada pendaftar.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+    @else
+        <div class="alert alert-secondary border-0 rounded-4">
+            <i class="bi bi-person-badge me-2"></i> <strong>Admin</strong> — Unit: {{ auth()->user()->unit ?? '-' }}
+        </div>
+    @endif
+
+{{-- ================= PIMPINAN (READ ONLY - TANPA TOMBOL ADMIN) ================= --}}
+@elseif(auth()->user()->role === 'pimpinan')
+    <div class="alert alert-dark border-0 rounded-4">
+        <i class="bi bi-bar-chart-line-fill me-2"></i>
+        <strong>Pimpinan</strong> — Dashboard ringkasan eksekutif (hanya baca / read-only).
+    </div>
+
     <div class="row g-3 mb-4">
         <div class="col-md-3">
             <div class="card card-modern p-4 bg-primary text-white">
                 <h6>Total Mahasiswa</h6>
-                <h2 class="fw-bold">{{ $total_mahasiswa ?? 0 }}</h2>
+                <h2 class="fw-bold mb-0">{{ $total_mahasiswa ?? 0 }}</h2>
             </div>
         </div>
         <div class="col-md-3">
             <div class="card card-modern p-4 bg-success text-white">
                 <h6>Total Dosen</h6>
-                <h2 class="fw-bold">{{ $total_dosen ?? 0 }}</h2>
+                <h2 class="fw-bold mb-0">{{ $total_dosen ?? 0 }}</h2>
             </div>
         </div>
         <div class="col-md-3">
             <div class="card card-modern p-4 bg-warning text-dark">
                 <h6>Total Mata Kuliah</h6>
-                <h2 class="fw-bold">{{ $total_mk ?? 0 }}</h2>
+                <h2 class="fw-bold mb-0">{{ $total_mk ?? 0 }}</h2>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="card card-modern p-4 bg-dark text-white">
-                <h6>Log Aktivitas</h6>
-                <h2 class="fw-bold">{{ $total_log ?? 0 }}</h2>
+            <div class="card card-modern p-4 bg-danger text-white">
+                <h6>UKT Belum Lunas</h6>
+                <h2 class="fw-bold mb-0">{{ $total_ukt_belum ?? 0 }}</h2>
             </div>
         </div>
     </div>
-    <div class="card card-modern p-4">
-        <h5 class="fw-bold mb-3"><i class="bi bi-shield-lock"></i> Kontrol Keamanan & Akademik</h5>
-        <div class="d-flex flex-wrap gap-2">
-            <a href="{{ route('admin.log') }}" class="btn btn-outline-dark"><i class="bi bi-journal-text"></i> Audit Trail</a>
-            <a href="{{ route('admin.ukt') }}" class="btn btn-outline-primary"><i class="bi bi-cash-coin"></i> Verifikasi UKT</a>
-            <form method="POST" action="{{ route('admin.toggle.nilai') }}" class="d-inline">
-                @csrf
-                <button class="btn btn-warning"><i class="bi bi-lock"></i> Toggle Jadwal Input Nilai</button>
-            </form>
-            @if(auth()->user()->role === 'super_admin')
-                <a href="{{ route('superadmin.users') }}" class="btn btn-danger"><i class="bi bi-people"></i> Kelola User</a>
-            @endif
+
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="card card-modern p-4 h-100">
+                <h6 class="text-muted">Mahasiswa Belum Isi KRS</h6>
+                <h3 class="fw-bold text-warning mb-0">{{ $mahasiswa_belum_krs ?? 0 }}</h3>
+                <small class="text-muted">Berdasarkan data KRS semester berjalan.</small>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card card-modern p-4 h-100">
+                <h6 class="text-muted">Total Pendaftar PMB</h6>
+                <h3 class="fw-bold text-primary mb-0">{{ $total_pendaftar ?? 0 }}</h3>
+                <small class="text-muted">Data pendaftar masuk.</small>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card card-modern p-4 h-100">
+                <h6 class="text-muted">Total Aktivitas Sistem</h6>
+                <h3 class="fw-bold text-dark mb-0">{{ $total_log ?? 0 }}</h3>
+                <small class="text-muted">Tercatat di audit trail.</small>
+            </div>
         </div>
     </div>
 @endif

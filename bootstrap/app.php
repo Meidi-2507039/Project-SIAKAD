@@ -11,10 +11,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Daftarkan alias middleware
         $middleware->alias([
-            'role' => \App\Http\Middleware\RoleMiddleware::class,
+            'role'           => \App\Http\Middleware\RoleMiddleware::class,
             'secure.session' => \App\Http\Middleware\SecuritySessionMiddleware::class,
+            'admin.unit'     => \App\Http\Middleware\AdminUnitMiddleware::class,
         ]);
+
+        // Jalankan middleware keamanan sesi & paksa ganti password di semua request web
         $middleware->web(append: [
             \App\Http\Middleware\SecuritySessionMiddleware::class,
             \App\Http\Middleware\ForcePasswordChangeMiddleware::class,

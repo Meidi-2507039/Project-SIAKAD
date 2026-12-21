@@ -67,7 +67,6 @@ class AuthController extends Controller
             'kelas'    => 'required|string|max:20',
         ]);
 
-        // Tentukan jurusan otomatis dari nama prodi
         $jurusan = 'Teknik';
         if (str_contains($data['prodi'], 'Informatika') || str_contains($data['prodi'], 'Komputer') || str_contains($data['prodi'], 'Sistem Informasi') || str_contains($data['prodi'], 'Perangkat Lunak')) {
             $jurusan = 'Teknik Informatika';
@@ -84,10 +83,13 @@ class AuthController extends Controller
             'is_active'=> true,
         ]);
 
+        // NIK dummy UNIK (menghindari duplicate pada kolom nik unique)
+        $nikDummy = 'NIK' . substr(md5($data['nim']), 0, 12);
+
         Mahasiswa::create([
             'user_id'  => $user->id,
             'nim'      => $data['nim'],
-            'nik'      => '0000000000000000',
+            'nik'      => $nikDummy,
             'prodi'    => $data['prodi'],
             'jurusan'  => $jurusan,
             'angkatan' => date('Y'),

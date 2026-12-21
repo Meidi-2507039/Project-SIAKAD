@@ -15,9 +15,13 @@ class NilaiController extends Controller
     public function dosenIndex()
     {
         $dosen = Dosen::where('user_id', Auth::id())->first();
-        $krs = Krs::with(['mahasiswa.user', 'mataKuliah'])
-            ->whereHas('mataKuliah', fn($q) => $q->where('dosen_id', $dosen->id))
-            ->get();
+
+        $krs = $dosen
+            ? Krs::with(['mahasiswa.user', 'mataKuliah'])
+                ->whereHas('mataKuliah', fn($q) => $q->where('dosen_id', $dosen->id))
+                ->get()
+            : collect();
+
         $bukaNilai = PengaturanSistem::where('key_name', 'buka_nilai')->value('value') == '1';
 
         return view('nilai.dosen', compact('krs', 'bukaNilai'));
@@ -25,6 +29,13 @@ class NilaiController extends Controller
 
     public function update(Request $request, $krsId)
     {
+        $dosen = Dosen::where('user_id', Auth::id())->first();
+        $krs = Krs::with('mataKuliah')->findOrFail($krsId);
+
+        if (!$dosen || (int)$krs->mataKuliah->dosen_id !== (int)$dosen->id) {
+            abort(403, 'Anda bukan dosen pengampu mata kuliah ini.');
+        }
+
         if (PengaturanSistem::where('key_name', 'buka_nilai')->value('value') !== '1') {
             AuditHelper::log('NILAI_BLOCKED_SCHEDULE', 'NILAI', 'Di luar jadwal');
             abort(403, 'Form input nilai sedang dikunci.');
